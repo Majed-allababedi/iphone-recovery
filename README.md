@@ -1,8 +1,14 @@
 # iPhone Recovery
 
-A portable Windows x64 app for iPhones stuck in Recovery mode after an iOS update failed because storage was nearly full. It targets the `install_splat` failure with `Failed preallocation due to space`; it is not a general Recovery-mode repair tool.
+A portable Windows x64 app for iPhones stuck in Recovery mode after an iOS update failed because storage was nearly full. If the update reported [Error 1110](#iphone-update-error-1110), check the restore log to see whether this tool can help.
 
 > **Data preservation is not guaranteed.** The update writes to the phone, and iOS may delete data during low-space cleanup. The app does not bypass a passcode, Activation Lock, or Apple firmware signing.
+
+## iPhone update Error 1110
+
+iPhone Recovery targets failed updates where the restore log shows `install_splat` and `Failed preallocation due to space`. If your update reported Error 1110 and the log shows that failure, this tool can attempt an update without requesting an erase. The same patch was [reported to recover an iPhone 12 mini on Windows](https://github.com/3SENN/iphone-stuck-in-recovery-full-storage/issues/40) after that log failure; the report used a separate MSYS2 build, not this portable app.
+
+Error 1110 alone is not enough to tell whether the tool applies. It does not fix failures that stop earlier at [`space_checks`](https://github.com/3SENN/iphone-stuck-in-recovery-full-storage/issues/38) or repair [APFS damage that prevents `split_data_volume`](https://github.com/3SENN/iphone-stuck-in-recovery-full-storage/issues/24).
 
 ## Download
 
@@ -16,7 +22,7 @@ This is an unsigned preview. You need the Apple Mobile Device USB driver/service
 2. Connect the iPhone in Recovery mode and click **Query Recovery** to identify it. This step does not write to the phone.
 3. Select an Apple-signed IPSW for that model. It must be the same iOS version as the failed update or newer. If you already have a restore log from a failed attempt with the same IPSW, select it too.
 4. If you need to check the original failure, **Update without override** attempts a normal update using the IPSW's original size. It writes to the phone. Skip this step if your existing log already shows the targeted storage error.
-5. For the storage error described above, click **Suggest Size** to fill **Declared size (MiB)**. **Update with override** then attempts the update using that value and also writes to the phone. Neither update button requests an erase.
+5. If the log shows `install_splat` and `Failed preallocation due to space`, click **Suggest Size** to fill **Declared size (MiB)**. **Update with override** then attempts the update using that value and also writes to the phone. Neither update button requests an erase.
 6. Check for `Status: Restore Finished` and confirm that the phone boots. A full progress bar or `DONE` alone is not proof of success. Once you can open your data, back it up.
 
 The engine writes restore logs next to the application. Remove device identifiers before sharing them. See the [portable guide](windows-ui/PORTABLE-README.md) for package details.
