@@ -6,4 +6,6 @@ The app is a graphical wrapper for the [original 3SENN workflow](https://github.
 
 This method targets a prior update that failed with `install_splat` and `Failed preallocation due to space`. It is not a general Recovery-mode fix. The phone's low-space cleanup may remove data, and data preservation is not guaranteed. Do not use the bundled command-line programs directly unless familiar with their upstream behavior; the native engine retains its original feature set.
 
-Windows x64 only. Local build, not code-signed as a package. No physical phone recovery or preservation of phone data is certified. See `licenses/` for the native engine and dependency provenance and notices.
+Windows x64 only. Local build, not code-signed as a package. No physical phone recovery or preservation of phone data is certified.
+
+The original Windows app is licensed under Waqf General Public License 2.0. Inside the ZIP, `licenses/Waqf-2.0-AR.txt` is the controlling Arabic text and `licenses/Waqf-2.0-EN.txt` is the informal English translation. The original 3SENN helper, patch, engine, and bundled dependencies retain their separate licenses in `licenses/`.

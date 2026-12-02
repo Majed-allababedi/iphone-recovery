@@ -59,7 +59,8 @@ shutil.copy2(root / 'tools' / 'suggest_cryptex_size.py', stage / 'tools')
 shutil.copy2(root / 'windows-ui' / 'PORTABLE-README.md', stage / 'README.md')
 licenses = stage / 'licenses'
 licenses.mkdir()
-shutil.copy2(root / 'LICENSE', licenses / '3SENN-CC0.txt')
+for name in ('Waqf-2.0-AR.txt', 'Waqf-2.0-EN.txt', '3SENN-CC0.txt'):
+    shutil.copy2(root / 'licenses' / name, licenses / name)
 shutil.copy2(root / 'patches' / 'LICENSE', licenses / '3SENN-patch.txt')
 native_sources = stage / 'native-sources'
 native_sources.mkdir()

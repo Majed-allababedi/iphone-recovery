@@ -35,4 +35,5 @@ This builds the interface and runs its workflow tests without a phone. It does n
 ## Credits and licenses
 
 - **[Senne (@3SENN)](https://github.com/3SENN)** created the original recovery method, patch, and sizing helper. See the [original project and guide](https://github.com/3SENN/iphone-stuck-in-recovery-full-storage).
-- The Windows interface wraps [libimobiledevice's `idevicerestore`](https://github.com/libimobiledevice/idevicerestore) with Senne's patch. See [CC0 1.0](LICENSE), the [patch license (LGPL-2.1-or-later)](patches/LICENSE), and the notices shipped with the portable release.
+- The original iPhone Recovery Windows code and documentation are licensed under [Waqf General Public License 2.0](LICENSE). The [official Arabic text](licenses/Waqf-2.0-AR.txt) controls; the [English translation](licenses/Waqf-2.0-EN.txt) is provided for convenience.
+- The inherited 3SENN documentation and helper tools remain under [CC0 1.0](licenses/3SENN-CC0.txt). The [patch](patches/LICENSE) remains LGPL-2.1-or-later, and [libimobiledevice's `idevicerestore`](https://github.com/libimobiledevice/idevicerestore) and other bundled components retain their own licenses.
