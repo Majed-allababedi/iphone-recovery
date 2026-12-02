@@ -1,0 +1,46 @@
+using System.Diagnostics;
+
+var dir = Directory.GetCurrentDirectory();
+const string ipsw = @"C:\iPhone data\test (1).ipsw";
+var method = typeof(Program).Assembly.GetType("Workflow")?.GetMethod("Update")
+    ?? throw new Exception("Missing Workflow.Update");
+ProcessStartInfo Update(string? size) => (ProcessStartInfo)method.Invoke(null, [dir, "0xAA", ipsw, size])!;
+void Check(bool ok, string message) { if (!ok) throw new Exception(message); }
+Environment.SetEnvironmentVariable("IDEVICERESTORE_CRYPTEX_SIZE_MIB", "9999");
+var before = Update(null);
+var after = Update("6500");
+Check(before.ArgumentList.SequenceEqual(new[] { "-y", "-P", "-i", "0xAA", ipsw }), "Unexpected original update arguments");
+Check(after.ArgumentList.SequenceEqual(before.ArgumentList), "Patched mode changed the original command arguments");
+Check(!before.Environment.ContainsKey("IDEVICERESTORE_CRYPTEX_SIZE_MIB"), "Baseline inherited an override");
+Check(after.Environment["IDEVICERESTORE_CRYPTEX_SIZE_MIB"] == "6500", "Patched mode did not pass the selected size");
+Check(!before.UseShellExecute && !after.UseShellExecute, "File paths must be passed as literal arguments, not through a shell");
+Check(after.FileName.EndsWith(@"patched\bin\idevicerestore.exe"), "Expected original patched engine");
+Console.WriteLine("PASS: original update command, literal filenames and per-process override");
+
+var python = args.Single();
+var fixture = Directory.CreateTempSubdirectory("recovery fixture ");
+try
+{
+    var portableEngine = Directory.CreateDirectory(Path.Combine(fixture.FullName, "engine"));
+    var portable = Workflow.Update(fixture.FullName, "0xAA", ipsw, null);
+    Check(portable.FileName == Path.Combine(portableEngine.FullName, "idevicerestore.exe"), "Portable update escaped its own engine directory");
+    Check(Workflow.Query(fixture.FullName).FileName == Path.Combine(portableEngine.FullName, "irecovery.exe"), "Portable query escaped its own engine directory");
+    Check(portable.WorkingDirectory == fixture.FullName, "Portable logs must remain next to the application");
+    var image = Path.Combine(fixture.FullName, "test (1).ipsw");
+    using (var zip = System.IO.Compression.ZipFile.Open(image, System.IO.Compression.ZipArchiveMode.Create))
+    using (var file = new StreamWriter(zip.CreateEntry("BuildManifest.plist").Open()))
+        file.Write("<plist version='1.0'><dict><key>BuildIdentities</key><array><dict><key>Info</key><dict><key>RestoreBehavior</key><string>Update</string><key>DeviceClass</key><string>test</string><key>Cryptex1,SystemOSSize</key><integer>5752</integer></dict></dict></array></dict></plist>");
+    var log = Path.Combine(fixture.FullName, "restore test.log");
+    File.WriteAllText(log, "Size of Cryptex1,SystemOS is 5752 MB\nSpaceNeededForRestore: 6040 MB ContainerFreeSpace: 6634 MB\n");
+    foreach (var test in new[] { (Log: "", Size: "6500"), (Log: log, Size: "6496") })
+    {
+        using var p = Process.Start(Workflow.Suggest(dir, python, image, test.Log))!;
+        var stdout = p.StandardOutput.ReadToEndAsync();
+        var stderr = p.StandardError.ReadToEndAsync();
+        await p.WaitForExitAsync();
+        Check(p.ExitCode == 0 && (await stdout).TrimEnd().EndsWith("IDEVICERESTORE_CRYPTEX_SIZE_MIB=" + test.Size),
+            "Unexpected original sizing helper result: " + await stderr);
+    }
+    Console.WriteLine("PASS: original Python helper with and without a log, using spaced file paths");
+}
+finally { fixture.Delete(true); }

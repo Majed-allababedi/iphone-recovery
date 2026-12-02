@@ -1,4 +1,25 @@
-# Fix an iPhone stuck in Recovery mode after an update failed on full storage, without erasing it
+# iPhone Recovery
+
+A Windows x64 graphical wrapper for the full-storage recovery method created by
+[Senne (3SENN)](https://github.com/3SENN). Credit for the original method, patch,
+sizing helper, and guide goes to Senne. See the
+[original project](https://github.com/3SENN/iphone-stuck-in-recovery-full-storage)
+and [libimobiledevice's idevicerestore](https://github.com/libimobiledevice/idevicerestore).
+
+The Windows interface is in [`windows-ui/`](windows-ui/). It targets a failed
+update with the `install_splat` preallocation error, not every device stuck in
+Recovery mode. It does not guarantee data preservation.
+
+- Build the interface with the .NET 8 SDK on Windows:
+  `dotnet build windows-ui/StorageRecovery.csproj -c Release`.
+- Run the workflow tests without a phone (with `python` on `PATH`):
+  `dotnet run --project windows-ui/tests/WorkflowTests.csproj -c Release -- python`.
+- For runtime requirements and usage, see the
+  [Windows portable guide](windows-ui/PORTABLE-README.md). The build above
+  produces the interface only. The native engine and Python runtime are separate;
+  the packaging scripts expect a prepared local build tree.
+
+## Original recovery guide by Senne (3SENN)
 
 In September 2026 an iOS 27.0 update failed on my iPhone 15 Pro because its
 storage was almost full (`Failed preallocation due to space`). After that there

@@ -8,6 +8,10 @@
 
 # Local build of idevicerestore, if cloned inside this repo
 /idevicerestore/
+/local-build/
+/dist/
+/windows-ui/**/bin/
+/windows-ui/**/obj/
 
 # Python and macOS
 __pycache__/
