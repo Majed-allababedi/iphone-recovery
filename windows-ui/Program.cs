@@ -25,6 +25,7 @@ static class Program
             using var timer = new System.Windows.Forms.Timer { Interval = 500 };
             var shown = false;
             var aboutVerified = false;
+            var progressVerified = false;
             IEnumerable<Control> ControlsIn(Control parent) => parent.Controls.Cast<Control>()
                 .SelectMany(control => new[] { control }.Concat(ControlsIn(control)));
             form.Shown += (_, _) =>
@@ -32,6 +33,7 @@ static class Program
                 shown = form.Visible && form.IsHandleCreated;
                 form.BeginInvoke(() =>
                 {
+                    progressVerified = form.VerifyProgressDisplay();
                     timer.Start();
                     ControlsIn(form).OfType<Button>().SingleOrDefault(button => button.Text == "About")?.PerformClick();
                     form.Close();
@@ -48,7 +50,7 @@ static class Program
                 about.Close();
             };
             Application.Run(form);
-            return shown && aboutVerified ? 0 : 1;
+            return shown && aboutVerified && progressVerified ? 0 : 1;
         }
         Application.Run(form);
         return 0;
@@ -62,8 +64,10 @@ sealed class RecoveryForm : Form
     readonly TextBox restoreLog = new() { Dock = DockStyle.Fill, PlaceholderText = "Optional; use a prior attempt with this IPSW" };
     readonly TextBox size = new() { Dock = DockStyle.Fill };
     readonly TextBox python = new() { Dock = DockStyle.Fill };
-    readonly TextBox output = new() { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Both, WordWrap = false };
+    readonly TextBox output = new() { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Both, WordWrap = false, Font = new Font(FontFamily.GenericMonospace, 9) };
     readonly Label status = new() { Dock = DockStyle.Fill, Text = "Ready", AutoSize = true };
+    readonly Label phaseStatus = new() { Dock = DockStyle.Fill, Text = "Update progress: —", AutoSize = true };
+    readonly ProgressBar phaseBar = new() { Dock = DockStyle.Fill, Height = 16, AccessibleName = "Update phase progress" };
     readonly string root;
     string? capturedLog;
     bool running;
@@ -164,7 +168,48 @@ sealed class RecoveryForm : Form
         FullRow(new Label { AutoSize = true, Text = "No restore log? Start with Update without override to capture one automatically." });
         FullRow(new Label { AutoSize = true, Text = "Both update buttons write to the phone. Data preservation is not guaranteed." });
         FullRow(status);
+        FullRow(phaseStatus);
+        FullRow(phaseBar);
         FullRow(output, true);
+    }
+
+    void ShowPhaseProgress(string phase, int percent)
+    {
+        var text = $"{phase} — {percent}% of phase";
+        if (phaseStatus.Text == text) return;
+        phaseBar.Style = ProgressBarStyle.Continuous;
+        phaseBar.Value = percent;
+        phaseStatus.Text = text;
+    }
+
+    void DisplayToolLine(string line, bool restoreStdout)
+    {
+        if (restoreStdout)
+        {
+            if (RestoreDisplay.ParseProgress(line) is { } sample)
+            {
+                ShowPhaseProgress(sample.Phase, sample.Percent);
+                return;
+            }
+            if (RestoreDisplay.IsTransferSample(line)) return;
+        }
+        if (output.TextLength > 400000)
+        {
+            output.Select(0, 100000);
+            output.SelectedText = "";
+        }
+        output.AppendText(line + Environment.NewLine);
+    }
+
+    internal bool VerifyProgressDisplay()
+    {
+        for (var i = 0; i < 2000; i++) DisplayToolLine("Cryptex1,SystemOS:   0.9", true);
+        DisplayToolLine("progress: 7 0.930000", true);
+        DisplayToolLine("ERROR: example diagnostic", false);
+        var verified = phaseBar.Visible && phaseBar.Value == 93 && phaseStatus.Text == "Sending restore image — 93% of phase" &&
+            output.Text.TrimEnd() == "ERROR: example diagnostic";
+        output.Clear();
+        return verified;
     }
 
     void ShowAbout()
@@ -263,19 +308,22 @@ sealed class RecoveryForm : Form
         if (running) { status.Text = "A command is already running."; return ""; }
         running = true;
         status.Text = $"Running {Path.GetFileName(info.FileName)}…";
+        if (keepAwake)
+        {
+            phaseBar.Value = 0;
+            phaseBar.Style = ProgressBarStyle.Marquee;
+            phaseStatus.Text = "Waiting for update progress…";
+        }
         output.AppendText($"\r\n> {Path.GetFileName(info.FileName)}\r\nWorking folder: {info.WorkingDirectory}\r\n");
         var stdout = new System.Text.StringBuilder();
+        var restoreFinished = false;
         async Task Pump(StreamReader reader, bool capture)
         {
             while (await reader.ReadLineAsync() is { } line)
             {
                 if (capture && !keepAwake) stdout.AppendLine(line);
-                if (output.TextLength > 400000)
-                {
-                    output.Select(0, 100000);
-                    output.SelectedText = "";
-                }
-                output.AppendText(line + "\r\n");
+                if (keepAwake && line.TrimEnd() == "Status: Restore Finished") restoreFinished = true;
+                DisplayToolLine(line, restoreStdout: keepAwake && capture);
             }
         }
         try
@@ -285,17 +333,36 @@ sealed class RecoveryForm : Form
             using var process = Process.Start(info) ?? throw new InvalidOperationException("Could not launch the tool.");
             await Task.WhenAll(Pump(process.StandardOutput, true), Pump(process.StandardError, false), process.WaitForExitAsync());
             status.Text = $"Exit code: {process.ExitCode}";
+            if (keepAwake)
+            {
+                if (process.ExitCode == 0 && restoreFinished)
+                {
+                    phaseBar.Style = ProgressBarStyle.Continuous;
+                    phaseBar.Value = 100;
+                    phaseStatus.Text = "Restore finished — 100%";
+                }
+                else
+                {
+                    phaseStatus.Text = process.ExitCode == 0 ? "Restore completion not reported; check the log." : "Update failed; check the log.";
+                    phaseBar.Value = 0;
+                }
+            }
             return process.ExitCode == 0 ? stdout.ToString() : "";
         }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or InvalidOperationException or UnauthorizedAccessException or ArgumentException)
         {
             status.Text = "Tool could not run.";
+            if (keepAwake) phaseStatus.Text = "Update progress unavailable.";
             output.AppendText(e.Message + "\r\n");
             return "";
         }
         finally
         {
-            if (keepAwake) SetThreadExecutionState(Continuous);
+            if (keepAwake)
+            {
+                phaseBar.Style = ProgressBarStyle.Continuous;
+                SetThreadExecutionState(Continuous);
+            }
             running = false;
         }
     }

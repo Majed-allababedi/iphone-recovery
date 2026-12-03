@@ -12,7 +12,7 @@ Error 1110 alone is not enough to tell whether the tool applies. It does not fix
 
 ## Download
 
-[Download iPhoneRecovery.exe for Windows x64](https://github.com/Majed-allababedi/iphone-recovery/releases/download/v0.3.0/iPhoneRecovery.exe) · [Release notes and SHA-256](https://github.com/Majed-allababedi/iphone-recovery/releases/tag/v0.3.0)
+[Download iPhoneRecovery.exe for Windows x64](https://github.com/Majed-allababedi/iphone-recovery/releases/latest/download/iPhoneRecovery.exe) · [Release notes and SHA-256](https://github.com/Majed-allababedi/iphone-recovery/releases/latest)
 
 The portable EXE is unsigned. It needs no installer or manual extraction. You need the Apple Mobile Device USB driver/service, a USB cable, and an Apple-signed IPSW for your exact iPhone model. Python and .NET are bundled; WSL is not required. Close other tools that might access the phone before starting.
 
@@ -36,7 +36,7 @@ The engine writes restore logs under `%LOCALAPPDATA%\iPhoneRecovery\Runtime`. Se
 | **Restore log** | Selects the log used by **Suggest Size**. You can browse for a prior log, or let **Update without override** fill the field with the new log it produces. |
 | **Python executable** | Path to the Python interpreter used by the sizing helper. Leave it set to the bundled interpreter in the portable package. |
 | **Declared size (MiB)** / **Suggest Size** | Calculates and fills the size to declare, without starting an update or writing to the phone. The field accepts a positive whole number for **Update with override**. |
-| **Status and output** | The status line and the panel below it show activity, progress, and error messages. |
+| **Status and output** | The progress bar shows the current phase and its percentage, not the overall update percentage. The live output hides repeated transfer samples but keeps engine messages and errors. The saved restore log is unchanged. |
 | **About** | Shows the Windows port author, the original method credit, and a clickable link to this repository. |
 
 ### Which update button should I use?

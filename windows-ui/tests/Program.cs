@@ -15,7 +15,25 @@ Check(!before.UseShellExecute && !after.UseShellExecute, "File paths must be pas
 Check(after.FileName.EndsWith(@"patched\bin\idevicerestore.exe"), "Expected original patched engine");
 Console.WriteLine("PASS: original update command, literal filenames and per-process override");
 
-var python = args.Single();
+var filter = RestoreDisplay.IsTransferSample;
+var progress = RestoreDisplay.ParseProgress;
+Check(filter("Cryptex1,SystemOS:   0.9") && filter("Uploading:   1.0"), "Repeated transfer samples must not become log entries");
+Check(!filter("ERROR:   1.0") && !filter("SpaceNeededForRestore: 6040") && !filter("Cryptex1,SystemOS:   1.0 failed"), "Diagnostic text must pass through");
+Check(progress("progress: 7 0.930000") == ("Sending restore image", 93), "Expected real per-phase progress");
+Check(progress("progress: 1 0.000000") == ("Preparing update", 0), "A new phase reports its own percentage");
+Check(progress("progress: 7 1.000000")?.Percent == 100 && progress("progress: 7 NaN") is null &&
+    progress("progress: 7 1.100000") is null, "Only valid phase percentages are accepted");
+Console.WriteLine("PASS: progress samples move to phase display without hiding diagnostics");
+if (args.Length == 2)
+{
+    var lines = File.ReadAllLines(args[1]);
+    var samples = lines.Count(filter);
+    Check(samples >= 15000 && lines.Any(line => progress(line)?.Percent == 93) &&
+        lines.Where(line => !filter(line) && progress(line) is null).Contains("Status: Restore Finished"), "Actual log replay lost progress or final status");
+    Console.WriteLine($"PASS: supplied log replay filtered {samples} transfer samples and retained the native final status");
+}
+
+var python = args[0];
 var fixture = Directory.CreateTempSubdirectory("recovery fixture ");
 try
 {
