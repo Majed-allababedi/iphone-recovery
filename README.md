@@ -20,9 +20,10 @@ This is an unsigned preview. You need the Apple Mobile Device USB driver/service
 
 1. Extract the entire ZIP to a writable folder and open `StorageRecovery.exe`. Keep its bundled folders alongside it.
 2. Connect the iPhone in Recovery mode and click **Query Recovery** to identify it. This step does not write to the phone.
-3. Select an Apple-signed IPSW for that model. It must be the same iOS version as the failed update or newer. If you already have a restore log from a failed attempt with the same IPSW, select it too.
-4. Choose an [update mode](#which-update-button-should-i-use) based on the restore log. Both update buttons write to the phone.
-5. Check for `Status: Restore Finished` and confirm that the phone boots. A full progress bar or `DONE` alone is not proof of success. Once you can open your data, back it up.
+3. Select an Apple-signed IPSW for that model. It must be the same iOS version as the failed update or newer.
+4. **If you don't already have a restore log for this IPSW, run [Update without override](#which-update-button-should-i-use) first.** This is a real update attempt that writes to the phone, not a read-only log capture. If it fails, look for its `restore_*.log` in the folder shown as `Working folder` in the app's output. If the update succeeds, skip the override and go to step 6.
+5. If the log shows `install_splat` and `Failed preallocation due to space`, select it in **Restore log**, click **Suggest Size**, and then use **Update with override**. If you already had a log with those messages from a failed attempt with the same IPSW, skip step 4 and use that log directly.
+6. Check for `Status: Restore Finished` and confirm that the phone boots. A full progress bar or `DONE` alone is not proof of success. Once you can open your data, back it up.
 
 The engine writes restore logs next to the application. Remove device identifiers before sharing them. See the [portable guide](windows-ui/PORTABLE-README.md) for package details.
 
@@ -43,7 +44,7 @@ The engine writes restore logs next to the application. Remove device identifier
 
 | Button | Which size it uses | When to use it |
 | --- | --- | --- |
-| **Update without override** | The IPSW's original `Cryptex1,SystemOS` size. Ignores **Declared size (MiB)** even if it is filled in. | Use for a standard update attempt if you need to identify where it fails. Skip it if an existing log already shows the targeted failure. |
+| **Update without override** | The IPSW's original `Cryptex1,SystemOS` size. Ignores **Declared size (MiB)** even if it is filled in. | Run first if you need a restore log for this IPSW. Skip it if you already have a log from the same IPSW that shows the targeted failure. |
 | **Update with override** | The value in **Declared size (MiB)**. This changes the size reported to the phone, not the IPSW file or the phone's storage capacity. The goal is to prompt iOS to free more space before installation. | Use when the log shows `install_splat` and `Failed preallocation due to space`. Click **Suggest Size** first if you need a value. |
 
 If the phone returns to Recovery before entering Restore mode, changing the declared size will not address that failure: the update has not reached the stage where the override is applied.
