@@ -12,13 +12,13 @@ Error 1110 alone is not enough to tell whether the tool applies. It does not fix
 
 ## Download
 
-[Download iPhoneRecovery.exe for Windows x64](https://github.com/Majed-allababedi/iphone-recovery/releases/latest/download/iPhoneRecovery.exe) · [Release notes and SHA-256](https://github.com/Majed-allababedi/iphone-recovery/releases/latest)
+[Download iPhoneRecovery.zip for Windows x64](https://github.com/Majed-allababedi/iphone-recovery/releases/latest/download/iPhoneRecovery.zip) · [Release notes and SHA-256](https://github.com/Majed-allababedi/iphone-recovery/releases/latest)
 
-The portable EXE is unsigned. It needs no installer or manual extraction. You need the Apple Mobile Device USB driver/service, a USB cable, and an Apple-signed IPSW for your exact iPhone model. Python and .NET are bundled; WSL is not required. Close other tools that might access the phone before starting.
+The ZIP contains one unsigned portable EXE. No installer is needed. You need the Apple Mobile Device USB driver/service, a USB cable, and an Apple-signed IPSW for your exact iPhone model. Python and .NET are bundled; WSL is not required. Close other tools that might access the phone before starting.
 
 ## Use the app
 
-1. Open `iPhoneRecovery.exe`. On first launch, it extracts its tools automatically into your per-user runtime folder.
+1. Extract `iPhoneRecovery.zip` and open `iPhoneRecovery.exe`. On first launch, it extracts its tools automatically into your per-user runtime folder.
 2. Connect the iPhone in Recovery mode and click **Query Recovery** to identify it. This step does not write to the phone.
 3. Select an Apple-signed IPSW for that model. It must be the same iOS version as the failed update or newer.
 4. **If you don't already have a restore log for this iPhone and IPSW, run [Update without override](#which-update-button-should-i-use) first.** This is a real update attempt that writes to the phone, not a read-only log capture. When the attempt ends, the app automatically selects its `restore_*.log` in **Restore log** if the engine created it and your selection is unchanged. If the update succeeds, skip the override and go to step 6.
