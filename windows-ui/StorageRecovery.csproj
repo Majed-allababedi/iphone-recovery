@@ -2,6 +2,18 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType><TargetFramework>net8.0-windows</TargetFramework><UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><AssemblyName>StorageRecovery</AssemblyName>
+    <ApplicationIcon>iPhoneRecovery.ico</ApplicationIcon>
   </PropertyGroup>
-  <ItemGroup><Compile Remove="tests/**/*.cs" /></ItemGroup>
+  <ItemGroup>
+    <Compile Remove="tests/**/*.cs" />
+    <EmbeddedResource Include="iPhoneRecovery.ico" LogicalName="iPhoneRecovery.Icon" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(PortablePayload)' != ''">
+    <AssemblyName>iPhoneRecovery</AssemblyName>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(PortablePayload)' != ''">
+    <EmbeddedResource Include="$(PortablePayload)" LogicalName="iPhoneRecovery.PortablePayload.zip" />
+  </ItemGroup>
 </Project>

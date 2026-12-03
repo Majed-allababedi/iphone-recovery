@@ -12,20 +12,20 @@ Error 1110 alone is not enough to tell whether the tool applies. It does not fix
 
 ## Download
 
-[Download v0.2.0 for Windows x64](https://github.com/Majed-allababedi/iphone-recovery/releases/download/v0.2.0/StorageRecovery-Windows-x64-Portable-AutoLog.zip) · [SHA-256 checksum](https://github.com/Majed-allababedi/iphone-recovery/releases/download/v0.2.0/StorageRecovery-Windows-x64-Portable-AutoLog.zip.sha256) · [Release notes](https://github.com/Majed-allababedi/iphone-recovery/releases/tag/v0.2.0)
+[Download iPhoneRecovery.exe for Windows x64](https://github.com/Majed-allababedi/iphone-recovery/releases/download/v0.3.0/iPhoneRecovery.exe) · [Release notes and SHA-256](https://github.com/Majed-allababedi/iphone-recovery/releases/tag/v0.3.0)
 
-The portable package is unsigned. You need the Apple Mobile Device USB driver/service, a USB cable, and an Apple-signed IPSW for your exact iPhone model. Python and .NET are bundled; WSL is not required. Close other tools that might access the phone before starting.
+The portable EXE is unsigned. It needs no installer or manual extraction. You need the Apple Mobile Device USB driver/service, a USB cable, and an Apple-signed IPSW for your exact iPhone model. Python and .NET are bundled; WSL is not required. Close other tools that might access the phone before starting.
 
 ## Use the app
 
-1. Extract the entire ZIP to a writable folder and open `StorageRecovery.exe`. Keep its bundled folders alongside it.
+1. Open `iPhoneRecovery.exe`. On first launch, it extracts its tools automatically into your per-user runtime folder.
 2. Connect the iPhone in Recovery mode and click **Query Recovery** to identify it. This step does not write to the phone.
 3. Select an Apple-signed IPSW for that model. It must be the same iOS version as the failed update or newer.
 4. **If you don't already have a restore log for this iPhone and IPSW, run [Update without override](#which-update-button-should-i-use) first.** This is a real update attempt that writes to the phone, not a read-only log capture. When the attempt ends, the app automatically selects its `restore_*.log` in **Restore log** if the engine created it and your selection is unchanged. If the update succeeds, skip the override and go to step 6.
 5. If the log shows `install_splat` and `Failed preallocation due to space`, the app suggests **Suggest Size**. Review the resulting value before choosing **Update with override**; the app never starts this second update on its own. If you already have a matching log from the same device and IPSW, select it directly and skip step 4.
 6. Check for `Status: Restore Finished` and confirm that the phone boots. A full progress bar or `DONE` alone is not proof of success. Once you can open your data, back it up.
 
-The engine writes restore logs next to the application. Remove device identifiers before sharing them. See the [portable guide](windows-ui/PORTABLE-README.md) for package details.
+The engine writes restore logs under `%LOCALAPPDATA%\iPhoneRecovery\Runtime`. See **Working folder** in the output for the exact location. Remove device identifiers before sharing logs.
 
 ### Interface guide
 
@@ -37,6 +37,7 @@ The engine writes restore logs next to the application. Remove device identifier
 | **Python executable** | Path to the Python interpreter used by the sizing helper. Leave it set to the bundled interpreter in the portable package. |
 | **Declared size (MiB)** / **Suggest Size** | Calculates and fills the size to declare, without starting an update or writing to the phone. The field accepts a positive whole number for **Update with override**. |
 | **Status and output** | The status line and the panel below it show activity, progress, and error messages. |
+| **About** | Shows the Windows port author, the original method credit, and a clickable link to this repository. |
 
 ### Which update button should I use?
 
@@ -65,6 +66,17 @@ dotnet run --project windows-ui/tests/WorkflowTests.csproj -c Release -- python
 ```
 
 This builds the interface and runs its workflow tests without a phone. It does not build or bundle the native engine; the portable packaging scripts expect a prepared local build tree.
+
+### Build the single-file portable edition
+
+With the same prepared native build tree, choose fresh output paths and run:
+
+```powershell
+python windows-ui/stage_portable.py local-build/single-exe-stage
+python windows-ui/build_single_exe.py local-build/single-exe-stage dist/single-exe/iPhoneRecovery.exe
+```
+
+Run `iPhoneRecovery.exe` directly. It requires no installer and keeps its extracted tools and logs under `%LOCALAPPDATA%\iPhoneRecovery\Runtime`; see **Working folder** in the app's output for the exact path. The Apple Mobile Device USB driver/service is still required separately. **About** shows the repository link, Windows port author, and a short description.
 
 ## Credits and licenses
 

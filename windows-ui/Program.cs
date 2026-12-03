@@ -9,15 +9,46 @@ static class Program
     static int Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
-        using var form = new RecoveryForm();
+        string? bundledRoot;
+        try { bundledRoot = EmbeddedPortable.Extract(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            if (args is not ["--ui-smoke"])
+                MessageBox.Show($"Could not prepare the portable runtime.\n\n{e.Message}", "iPhone Recovery", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return 1;
+        }
+        using var iconStream = typeof(Program).Assembly.GetManifestResourceStream("iPhoneRecovery.Icon")!;
+        using var icon = new Icon(iconStream);
+        using var form = new RecoveryForm(bundledRoot) { Icon = icon };
         if (args is ["--ui-smoke"])
         {
             using var timer = new System.Windows.Forms.Timer { Interval = 500 };
             var shown = false;
-            form.Shown += (_, _) => { shown = form.Visible && form.IsHandleCreated; timer.Start(); };
-            timer.Tick += (_, _) => { timer.Stop(); form.Close(); };
+            var aboutVerified = false;
+            IEnumerable<Control> ControlsIn(Control parent) => parent.Controls.Cast<Control>()
+                .SelectMany(control => new[] { control }.Concat(ControlsIn(control)));
+            form.Shown += (_, _) =>
+            {
+                shown = form.Visible && form.IsHandleCreated;
+                form.BeginInvoke(() =>
+                {
+                    timer.Start();
+                    ControlsIn(form).OfType<Button>().SingleOrDefault(button => button.Text == "About")?.PerformClick();
+                    form.Close();
+                });
+            };
+            timer.Tick += (_, _) =>
+            {
+                timer.Stop();
+                if (form.OwnedForms.SingleOrDefault(window => window.Visible && window.Text == "About iPhone Recovery") is not { } about) return;
+                var controls = ControlsIn(about).ToArray();
+                aboutVerified = controls.Any(control => control.Text.Contains("Majed-allababedi", StringComparison.Ordinal)) &&
+                    controls.OfType<LinkLabel>().Any(link => link.Text == "https://github.com/Majed-allababedi/iphone-recovery") &&
+                    controls.Any(control => control.Text.Contains("storage", StringComparison.OrdinalIgnoreCase));
+                about.Close();
+            };
             Application.Run(form);
-            return shown ? 0 : 1;
+            return shown && aboutVerified ? 0 : 1;
         }
         Application.Run(form);
         return 0;
@@ -52,9 +83,9 @@ sealed class RecoveryForm : Form
         }
     }
 
-    public RecoveryForm()
+    public RecoveryForm(string? bundledRoot)
     {
-        root = FindWorkspace();
+        root = bundledRoot ?? FindWorkspace();
         Text = "Storage Recovery";
         StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new Size(800, 560);
@@ -128,11 +159,45 @@ sealed class RecoveryForm : Form
             }
             await Update(mib.ToString(CultureInfo.InvariantCulture));
         }));
+        actions.Controls.Add(Action("About", ShowAbout));
         FullRow(actions);
         FullRow(new Label { AutoSize = true, Text = "No restore log? Start with Update without override to capture one automatically." });
         FullRow(new Label { AutoSize = true, Text = "Both update buttons write to the phone. Data preservation is not guaranteed." });
         FullRow(status);
         FullRow(output, true);
+    }
+
+    void ShowAbout()
+    {
+        const string repository = "https://github.com/Majed-allababedi/iphone-recovery";
+        using var dialog = new Form
+        {
+            Text = "About iPhone Recovery", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent,
+            MinimizeBox = false, MaximizeBox = false, ShowInTaskbar = false, AutoScaleMode = AutoScaleMode.Dpi
+        };
+        var content = new FlowLayoutPanel
+        {
+            AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(16)
+        };
+        content.Controls.Add(new Label { AutoSize = true, Text = "Windows port by Majed Allababedi (@Majed-allababedi)" });
+        content.Controls.Add(new Label { AutoSize = true, MaximumSize = new Size(390, 0),
+            Text = "Attempts to update an iPhone stuck in Recovery after an iOS update failed because storage was nearly full. Based on 3SENN's recovery method. Data preservation is not guaranteed." });
+        var link = new LinkLabel { AutoSize = true, Text = repository };
+        link.LinkClicked += (_, _) =>
+        {
+            try { Process.Start(new ProcessStartInfo(repository) { UseShellExecute = true }); }
+            catch (System.ComponentModel.Win32Exception)
+            {
+                MessageBox.Show(dialog, repository, "Repository", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+        };
+        content.Controls.Add(link);
+        var close = new Button { AutoSize = true, Text = "Close", DialogResult = DialogResult.OK };
+        content.Controls.Add(close);
+        dialog.Controls.Add(content);
+        dialog.AcceptButton = dialog.CancelButton = close;
+        dialog.ShowDialog(this);
     }
 
     static string FindWorkspace()
