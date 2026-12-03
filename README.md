@@ -27,6 +27,12 @@ This is an unsigned preview. You need the Apple Mobile Device USB driver/service
 
 The engine writes restore logs next to the application. Remove device identifiers before sharing them. See the [portable guide](windows-ui/PORTABLE-README.md) for package details.
 
+### How Suggest Size chooses a value
+
+**Without a restore log**, the [sizing helper](tools/suggest_cryptex_size.py) reads the actual `Cryptex1,SystemOSSize` from the IPSW and adds **748 MiB**. That offset comes from [3SENN's successful iPhone 15 Pro recovery](docs/how-it-works.md) on build `24A446`: the actual size was 5752 MiB and the declared size was 6500 MiB. For example, an iPhone 11 IPSW with an actual size of 5892 MiB yields a suggestion of **6640 MiB**. This is an example calculation, not a confirmed recovery result or a measurement of the phone's free space.
+
+**With a restore log from a failed attempt using the same IPSW**, the helper uses the previous declared size and the logged required and available space instead of adding 748 MiB. If the log lacks those values, the helper reports an error rather than falling back to the default. Without a log, it also refuses to guess if the IPSW lists sizes for multiple device classes.
+
 ## Build the Windows interface
 
 Run the following from the repository root on Windows with the .NET 8 SDK and `python` on `PATH`:
