@@ -2,9 +2,7 @@ using System.Diagnostics;
 
 var dir = Directory.GetCurrentDirectory();
 const string ipsw = @"C:\iPhone data\test (1).ipsw";
-var method = typeof(Program).Assembly.GetType("Workflow")?.GetMethod("Update")
-    ?? throw new Exception("Missing Workflow.Update");
-ProcessStartInfo Update(string? size) => (ProcessStartInfo)method.Invoke(null, [dir, "0xAA", ipsw, size])!;
+ProcessStartInfo Update(string? size) => Workflow.Update(dir, "0xAA", ipsw, size);
 void Check(bool ok, string message) { if (!ok) throw new Exception(message); }
 Environment.SetEnvironmentVariable("IDEVICERESTORE_CRYPTEX_SIZE_MIB", "9999");
 var before = Update(null);
@@ -26,6 +24,18 @@ try
     Check(portable.FileName == Path.Combine(portableEngine.FullName, "idevicerestore.exe"), "Portable update escaped its own engine directory");
     Check(Workflow.Query(fixture.FullName).FileName == Path.Combine(portableEngine.FullName, "irecovery.exe"), "Portable query escaped its own engine directory");
     Check(portable.WorkingDirectory == fixture.FullName, "Portable logs must remain next to the application");
+    const string logName = "restore_fresh.log";
+    var tracked = Workflow.Update(fixture.FullName, "0xAA", ipsw, null, logName);
+    Check(tracked.ArgumentList.SequenceEqual(new[] { "-y", "-P", "-i", "0xAA", "--logfile", logName, ipsw }), "Expected exact native log destination with the update options unchanged");
+    Check(tracked.WorkingDirectory == fixture.FullName && !tracked.Environment.ContainsKey("IDEVICERESTORE_CRYPTEX_SIZE_MIB"), "Log capture changed baseline behavior");
+    bool SuggestOverride(params string[] lines) => Workflow.ShouldSuggestOverride(lines);
+    const string preallocation = "Transfer: Failed preallocation due to space. No hope in this succeeding, bailing.";
+    const string checkpoint = "CHECKPOINT FAILURE:(FAILURE:100) install_splat";
+    Check(SuggestOverride(preallocation, checkpoint), "Expected guidance for the targeted storage failure");
+    Check(!SuggestOverride(preallocation) && !SuggestOverride(checkpoint), "Partial evidence must not recommend the override");
+    Check(!SuggestOverride("Device failed to enter restore mode.") && !SuggestOverride("FAILURE:1110 space_checks"), "Earlier failures must not recommend the override");
+    Check(!SuggestOverride(preallocation, checkpoint, "Status: Restore Finished"), "Completed update must not recommend another update");
+    Console.WriteLine("PASS: exact baseline log destination and targeted next-step guidance");
     var image = Path.Combine(fixture.FullName, "test (1).ipsw");
     using (var zip = System.IO.Compression.ZipFile.Open(image, System.IO.Compression.ZipArchiveMode.Create))
     using (var file = new StreamWriter(zip.CreateEntry("BuildManifest.plist").Open()))

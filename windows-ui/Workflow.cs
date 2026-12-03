@@ -5,12 +5,30 @@ static class Workflow
 {
     const string SizeKey = "IDEVICERESTORE_CRYPTEX_SIZE_MIB";
 
-    public static ProcessStartInfo Update(string root, string ecid, string ipsw, string? size)
+    public static ProcessStartInfo Update(string root, string ecid, string ipsw, string? size, string? logName = null)
     {
         var info = Native(root, Path.Combine("patched", "bin", "idevicerestore.exe"), "-y", "-P", "-i", ecid, ipsw);
+        if (logName is not null)
+        {
+            info.ArgumentList.Insert(info.ArgumentList.Count - 1, "--logfile");
+            info.ArgumentList.Insert(info.ArgumentList.Count - 1, logName);
+        }
         info.Environment.Remove(SizeKey);
         if (size is not null) info.Environment[SizeKey] = size;
         return info;
+    }
+
+    public static bool ShouldSuggestOverride(IEnumerable<string> lines)
+    {
+        var preallocation = false;
+        var checkpoint = false;
+        foreach (var line in lines)
+        {
+            if (line.Contains("Status: Restore Finished", StringComparison.Ordinal)) return false;
+            preallocation |= line.Contains("Failed preallocation due to space", StringComparison.Ordinal);
+            checkpoint |= line.Contains("CHECKPOINT FAILURE:", StringComparison.Ordinal) && line.Contains("install_splat", StringComparison.Ordinal);
+        }
+        return preallocation && checkpoint;
     }
 
     public static ProcessStartInfo Query(string root) => Native(root, Path.Combine("prefix", "bin", "irecovery.exe"), "-q");

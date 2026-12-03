@@ -34,6 +34,7 @@ sealed class RecoveryForm : Form
     readonly TextBox output = new() { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Both, WordWrap = false };
     readonly Label status = new() { Dock = DockStyle.Fill, Text = "Ready", AutoSize = true };
     readonly string root;
+    string? capturedLog;
     bool running;
     const uint Continuous = 0x80000000;
     const uint SystemRequired = 0x00000001;
@@ -88,7 +89,13 @@ sealed class RecoveryForm : Form
             button.Click += (_, _) => execute();
             return button;
         }
-        ipsw.TextChanged += (_, _) => size.Clear();
+        void ClearCapturedLog()
+        {
+            if (capturedLog is not null && restoreLog.Text == capturedLog) restoreLog.Clear();
+            capturedLog = null;
+        }
+        ipsw.TextChanged += (_, _) => { size.Clear(); ClearCapturedLog(); };
+        ecid.TextChanged += (_, _) => { size.Clear(); ClearCapturedLog(); };
         restoreLog.TextChanged += (_, _) => size.Clear();
         Field("Device ECID", ecid, Action("Query Recovery", async () =>
         {
@@ -122,6 +129,7 @@ sealed class RecoveryForm : Form
             await Update(mib.ToString(CultureInfo.InvariantCulture));
         }));
         FullRow(actions);
+        FullRow(new Label { AutoSize = true, Text = "No restore log? Start with Update without override to capture one automatically." });
         FullRow(new Label { AutoSize = true, Text = "Both update buttons write to the phone. Data preservation is not guaranteed." });
         FullRow(status);
         FullRow(output, true);
@@ -150,8 +158,39 @@ sealed class RecoveryForm : Form
 
     async Task Update(string? value)
     {
-        if (Need(ecid, "Query or enter the device ECID first.") && Need(ipsw, "Select an IPSW first."))
-            await Run(Workflow.Update(root, ecid.Text.Trim(), ipsw.Text.Trim(), value), keepAwake: true);
+        if (running || !Need(ecid, "Query or enter the device ECID first.") || !Need(ipsw, "Select an IPSW first.")) return;
+        var device = ecid.Text.Trim();
+        var image = ipsw.Text.Trim();
+        var previousLog = restoreLog.Text;
+        var logName = value is null ? $"restore_{Guid.NewGuid():N}.log" : null;
+        var info = Workflow.Update(root, device, image, value, logName);
+        await Run(info, keepAwake: true);
+        if (logName is null) return;
+
+        var path = Path.Combine(info.WorkingDirectory, logName);
+        if (!File.Exists(path))
+        {
+            output.AppendText("No restore log was created for this attempt.\r\n");
+            return;
+        }
+        if (device != ecid.Text.Trim() || image != ipsw.Text.Trim() || previousLog != restoreLog.Text)
+        {
+            output.AppendText($"Restore log saved (selection changed): {path}\r\n");
+            return;
+        }
+
+        capturedLog = path;
+        restoreLog.Text = path;
+        output.AppendText($"Restore log selected: {path}\r\n");
+        try
+        {
+            if (Workflow.ShouldSuggestOverride(File.ReadLines(path)))
+                output.AppendText("Storage preallocation failed at install_splat. Click Suggest Size, then review the value before choosing Update with override.\r\n");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            output.AppendText($"Could not inspect the restore log: {e.Message}\r\n");
+        }
     }
 
     async Task<string> Run(ProcessStartInfo info, bool keepAwake = false)
